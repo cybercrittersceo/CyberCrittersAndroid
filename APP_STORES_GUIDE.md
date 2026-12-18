@@ -27,7 +27,7 @@ IzzyOnDroid is the largest community F-Droid repository (pre-configured in Droid
 2. Add an open-source `LICENSE` file (such as **MIT** or **GPL-3.0**) to the root of the GitHub repository.
 3. Copy `play-store-assets/play-store-icon-512.png` to `fastlane/metadata/android/en-US/images/icon.png` and `play-store-assets/feature-graphic-1024x500.png` to `fastlane/metadata/android/en-US/images/featureGraphic.png` (already copied for you!).
 4. On GitHub, create a Release tagged `v1.0.0` and attach `app/build/outputs/apk/release/app-release.apk`.
-5. Submit an inclusion request at: `https://gitlab.com/IzzyOnDroid/repo/-/issues` (choose the **App Inclusion Request** template and link your GitHub repository).
+5. Submit an inclusion request on Codeberg at: `https://codeberg.org/IzzyOnDroid/repodata/issues` (IzzyOnDroid moved its tracker from GitLab to Codeberg).
 
 ### Option B: Your Own Self-Hosted F-Droid Repo (Instant, 100% Control — Free)
 You can host your own official F-Droid repository directly on GitHub Pages or `https://www.cybercritters.net/fdroid/repo`:

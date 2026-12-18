@@ -16,6 +16,7 @@ import android.os.Message
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
@@ -23,9 +24,11 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.io.ByteArrayInputStream
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -291,6 +294,9 @@ class MainActivity : ComponentActivity() {
                 allowFileAccessFromFileURLs = false
                 @Suppress("DEPRECATION")
                 allowUniversalAccessFromFileURLs = false
+                @Suppress("DEPRECATION")
+                saveFormData = false
+                setGeolocationEnabled(false)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     safeBrowsingEnabled = true
                 }
@@ -303,6 +309,11 @@ class MainActivity : ComponentActivity() {
 
             webViewClient = CyberCrittersWebViewClient()
             webChromeClient = CyberCrittersWebChromeClient()
+        }
+
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(wv, false)
         }
 
         webView = wv
@@ -382,6 +393,25 @@ class MainActivity : ComponentActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private inner class CyberCrittersWebViewClient : WebViewClient() {
+
+        override fun shouldInterceptRequest(
+            view: WebView?,
+            request: WebResourceRequest?
+        ): WebResourceResponse? {
+            val scheme = request?.url?.scheme?.lowercase()
+            // Strictly block cleartext HTTP, file://, and content:// subresource requests
+            if (scheme != null && scheme != "https" && scheme != "data" && scheme != "blob" && scheme != "about") {
+                return WebResourceResponse(
+                    "text/plain",
+                    "utf-8",
+                    403,
+                    "Blocked by CyberCritters Sandbox",
+                    emptyMap(),
+                    ByteArrayInputStream(ByteArray(0))
+                )
+            }
+            return super.shouldInterceptRequest(view, request)
+        }
 
         override fun shouldOverrideUrlLoading(
             view: WebView?,
@@ -469,7 +499,26 @@ class MainActivity : ComponentActivity() {
             val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
             val tempWebView = WebView(this@MainActivity).apply {
                 webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(
+                    override fun shouldInterceptRequest(
+            view: WebView?,
+            request: WebResourceRequest?
+        ): WebResourceResponse? {
+            val scheme = request?.url?.scheme?.lowercase()
+            // Strictly block cleartext HTTP, file://, and content:// subresource requests
+            if (scheme != null && scheme != "https" && scheme != "data" && scheme != "blob" && scheme != "about") {
+                return WebResourceResponse(
+                    "text/plain",
+                    "utf-8",
+                    403,
+                    "Blocked by CyberCritters Sandbox",
+                    emptyMap(),
+                    ByteArrayInputStream(ByteArray(0))
+                )
+            }
+            return super.shouldInterceptRequest(view, request)
+        }
+
+        override fun shouldOverrideUrlLoading(
                         popupView: WebView?,
                         request: WebResourceRequest?
                     ): Boolean {
@@ -528,7 +577,7 @@ class MainActivity : ComponentActivity() {
                 'html.cc-android-app #crib3d, html.cc-android-app #crib3d canvas { background: #07040e !important; }',
 
                 /* Mobile-style uncluttered top bar: hide desktop quicknav duplicates, CRT btn & long mascot name */
-                'html.cc-android-app #desktopQuickDock, html.cc-android-app #hotspotTooltip { display: none !important; }',
+                'html.cc-android-app #desktopQuickDock, html.cc-android-app #hotspotTooltip, html.cc-android-app [data-admin-only], html.cc-android-app #win-editor { display: none !important; }',
                 'html.cc-android-app header {',
                 '  height: 38px !important; min-height: 38px !important;',
                 '  padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;',

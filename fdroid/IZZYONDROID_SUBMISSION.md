@@ -24,7 +24,7 @@ Everything in `CyberCrittersAndroid` is now pre-configured to pass IzzyOnDroid a
 
 ## Step 2: Submit to IzzyOnDroid (Fastest F-Droid Ecosystem Listing)
 
-1. Open [IzzyOnDroid Repo Issues](https://gitlab.com/IzzyOnDroid/repo/-/issues/new) (free GitLab account required).
+1. Open [IzzyOnDroid Repo Issues on Codeberg](https://codeberg.org/IzzyOnDroid/repodata/issues) (moved from archived GitLab repo; free Codeberg account required).
 2. Select the **App Inclusion Request** template (or create a new issue titled `Add CyberCritters (net.cybercritters.app)`).
 3. Paste and fill in your GitHub username:
 
