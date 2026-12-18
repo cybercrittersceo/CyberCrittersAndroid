@@ -1,0 +1,6 @@
+Security & performance release:
+- Hardened sandbox path normalization against traversal and percent-encoding bypasses
+- Hardened temporary popup WebView and external HTTPS intent routing (BROWSABLE)
+- Added privacy-first zero-permission system photo picker for blog comment pictures
+- Fixed WebView background timer pause on onPause() to save battery & CPU
+- Added renderer crash-loop guard and smooth scrolling on standalone blog/article pages

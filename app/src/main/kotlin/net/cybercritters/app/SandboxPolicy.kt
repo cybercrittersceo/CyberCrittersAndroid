@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package net.cybercritters.app
 
+import java.net.URLDecoder
+
 enum class NavigationAction {
     ALLOW_IN_APP,
     OPEN_EXTERNAL,
@@ -17,6 +19,25 @@ object SandboxPolicy {
     private val externalActionSchemes = setOf("mailto", "tel")
     private val blockedInAppPaths = setOf("/article-editor.html", "/article-editor")
 
+    internal fun normalizePath(rawPath: String?): String {
+        if (rawPath.isNullOrBlank()) return ""
+        val decoded = try {
+            URLDecoder.decode(rawPath, "UTF-8")
+        } catch (_: IllegalArgumentException) {
+            rawPath
+        }
+        val unified = decoded.replace('\\', '/').lowercase()
+        val stack = ArrayDeque<String>()
+        for (segment in unified.split('/')) {
+            when (segment) {
+                "", "." -> continue
+                ".." -> if (stack.isNotEmpty()) stack.removeLast()
+                else -> stack.addLast(segment)
+            }
+        }
+        return if (stack.isEmpty()) "/" else "/" + stack.joinToString("/")
+    }
+
     fun classifyUrl(
         scheme: String?,
         host: String?,
@@ -26,6 +47,11 @@ object SandboxPolicy {
     ): NavigationAction {
         val normalizedScheme = scheme?.lowercase() ?: return NavigationAction.BLOCK
         if (normalizedScheme in externalActionSchemes) {
+            // Reject control characters / CRLF injection in mailto: or tel: payloads
+            val combined = (host ?: "") + (path ?: "")
+            if (combined.any { it == '\r' || it == '\n' || it.code < 0x20 }) {
+                return NavigationAction.BLOCK
+            }
             return NavigationAction.OPEN_EXTERNAL
         }
         if (normalizedScheme != "https") {
@@ -41,8 +67,11 @@ object SandboxPolicy {
         val normalizedHost = host?.lowercase()?.takeIf { it.isNotBlank() }
             ?: return NavigationAction.BLOCK
         if (normalizedHost in sandboxHosts) {
-            val normalizedPath = path?.lowercase()?.trimEnd('/') ?: ""
-            if (normalizedPath in blockedInAppPaths) {
+            val normalizedPath = normalizePath(path)
+            if (normalizedPath in blockedInAppPaths ||
+                normalizedPath.endsWith("/article-editor.html") ||
+                normalizedPath.endsWith("/article-editor")
+            ) {
                 return NavigationAction.BLOCK
             }
             return NavigationAction.ALLOW_IN_APP

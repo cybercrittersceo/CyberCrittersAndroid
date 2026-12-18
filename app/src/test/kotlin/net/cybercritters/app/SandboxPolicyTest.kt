@@ -59,7 +59,7 @@ class SandboxPolicyTest {
             NavigationAction.BLOCK,
             SandboxPolicy.classifyUrl("https", "www.cybercritters.net", 8443, null, "/")
         )
-        // Admin editor route blocked in consumer mobile app
+        // Admin editor route blocked in consumer mobile app (including traversal & percent-encoding tricks)
         assertEquals(
             NavigationAction.BLOCK,
             SandboxPolicy.classifyUrl("https", "www.cybercritters.net", -1, null, "/article-editor.html")
@@ -67,6 +67,22 @@ class SandboxPolicyTest {
         assertEquals(
             NavigationAction.BLOCK,
             SandboxPolicy.classifyUrl("https", "www.cybercritters.net", -1, null, "/ARTICLE-EDITOR")
+        )
+        assertEquals(
+            NavigationAction.BLOCK,
+            SandboxPolicy.classifyUrl("https", "www.cybercritters.net", -1, null, "//article-editor.html")
+        )
+        assertEquals(
+            NavigationAction.BLOCK,
+            SandboxPolicy.classifyUrl("https", "www.cybercritters.net", -1, null, "/blog/../article-editor.html")
+        )
+        assertEquals(
+            NavigationAction.BLOCK,
+            SandboxPolicy.classifyUrl("https", "www.cybercritters.net", -1, null, "/%61rticle-editor.html")
+        )
+        assertEquals(
+            NavigationAction.BLOCK,
+            SandboxPolicy.classifyUrl("mailto", null, -1, null, "test@example.com\r\nBcc:evil@example.com")
         )
     }
 

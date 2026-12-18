@@ -21,6 +21,7 @@ import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -37,6 +38,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -60,6 +62,17 @@ class MainActivity : ComponentActivity() {
     private var webView: WebView? = null
     private var currentUrl: String = SandboxPolicy.DEFAULT_LAUNCH_URL
     private var hasCompletedInitialLoad: Boolean = false
+    private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private val recentCrashTimestamps = ArrayDeque<Long>()
+
+    // Privacy-first zero-permission system image picker for blog comment picture uploads
+    private val pickCommentImage = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        val callback = filePathCallback
+        filePathCallback = null
+        callback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,10 +112,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         webView?.onPause()
+        webView?.pauseTimers()
         super.onPause()
     }
 
     override fun onDestroy() {
+        filePathCallback?.onReceiveValue(null)
+        filePathCallback = null
         teardownWebView()
         super.onDestroy()
     }
@@ -304,7 +320,11 @@ class MainActivity : ComponentActivity() {
                 cacheMode = WebSettings.LOAD_DEFAULT
                 setSupportMultipleWindows(true)
                 javaScriptCanOpenWindowsAutomatically = false
-                userAgentString = "$userAgentString CyberCrittersAndroid/1.0"
+                userAgentString = "$userAgentString CyberCrittersAndroid/1.0.2"
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true)
             }
 
             webViewClient = CyberCrittersWebViewClient()
@@ -358,9 +378,13 @@ class MainActivity : ComponentActivity() {
 
     private fun openExternalUri(uri: Uri) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
+            val externalIntent = Intent(Intent.ACTION_VIEW, uri).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
+                if (uri.scheme.equals("https", ignoreCase = true)) {
+                    addCategory(Intent.CATEGORY_BROWSABLE)
+                }
+            }
+            startActivity(externalIntent)
         } catch (_: ActivityNotFoundException) {
             // No handler installed for this scheme
         }
@@ -470,8 +494,18 @@ class MainActivity : ComponentActivity() {
             view: WebView?,
             detail: RenderProcessGoneDetail?
         ): Boolean {
-            // Gracefully recover if Android's WebView GPU/renderer process drops under pressure
-            mountFreshWebView(currentUrl)
+            // Guard against infinite crash-reload loops (max 3 auto-recoveries per 15s)
+            val now = System.currentTimeMillis()
+            while (recentCrashTimestamps.isNotEmpty() && now - recentCrashTimestamps.first() > 15_000L) {
+                recentCrashTimestamps.removeFirst()
+            }
+            recentCrashTimestamps.addLast(now)
+            if (recentCrashTimestamps.size >= 3) {
+                teardownWebView()
+                showOfflineOverlay()
+            } else {
+                mountFreshWebView(currentUrl)
+            }
             return true
         }
     }
@@ -489,6 +523,31 @@ class MainActivity : ComponentActivity() {
             callback?.invoke(origin, false, false)
         }
 
+        override fun onShowFileChooser(
+            webView: WebView?,
+            filePathCallback: ValueCallback<Array<Uri>>?,
+            fileChooserParams: FileChooserParams?
+        ): Boolean {
+            val activeUri = webView?.url?.let { Uri.parse(it) }
+            if (filePathCallback == null || activeUri == null ||
+                !SandboxPolicy.isInAppOrigin(activeUri.scheme, activeUri.host, activeUri.port, activeUri.userInfo, activeUri.path)
+            ) {
+                filePathCallback?.onReceiveValue(null)
+                return false
+            }
+            // Cancel any previous unresolved chooser callback before starting a new one
+            this@MainActivity.filePathCallback?.onReceiveValue(null)
+            this@MainActivity.filePathCallback = filePathCallback
+            return try {
+                pickCommentImage.launch("image/*")
+                true
+            } catch (_: ActivityNotFoundException) {
+                this@MainActivity.filePathCallback = null
+                filePathCallback.onReceiveValue(null)
+                false
+            }
+        }
+
         override fun onCreateWindow(
             view: WebView?,
             isDialog: Boolean,
@@ -498,27 +557,38 @@ class MainActivity : ComponentActivity() {
             // Safely handle target="_blank" / window.open() inside our strict sandbox
             val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
             val tempWebView = WebView(this@MainActivity).apply {
+                settings.apply {
+                    javaScriptEnabled = false
+                    allowFileAccess = false
+                    allowContentAccess = false
+                    @Suppress("DEPRECATION")
+                    allowFileAccessFromFileURLs = false
+                    @Suppress("DEPRECATION")
+                    allowUniversalAccessFromFileURLs = false
+                    setGeolocationEnabled(false)
+                    mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                }
                 webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(
-            view: WebView?,
-            request: WebResourceRequest?
-        ): WebResourceResponse? {
-            val scheme = request?.url?.scheme?.lowercase()
-            // Strictly block cleartext HTTP, file://, and content:// subresource requests
-            if (scheme != null && scheme != "https" && scheme != "data" && scheme != "blob" && scheme != "about") {
-                return WebResourceResponse(
-                    "text/plain",
-                    "utf-8",
-                    403,
-                    "Blocked by CyberCritters Sandbox",
-                    emptyMap(),
-                    ByteArrayInputStream(ByteArray(0))
-                )
-            }
-            return super.shouldInterceptRequest(view, request)
-        }
+                        view: WebView?,
+                        request: WebResourceRequest?
+                    ): WebResourceResponse? {
+                        val scheme = request?.url?.scheme?.lowercase()
+                        // Strictly block cleartext HTTP, file://, and content:// subresource requests
+                        if (scheme != null && scheme != "https" && scheme != "data" && scheme != "blob" && scheme != "about") {
+                            return WebResourceResponse(
+                                "text/plain",
+                                "utf-8",
+                                403,
+                                "Blocked by CyberCritters Sandbox",
+                                emptyMap(),
+                                ByteArrayInputStream(ByteArray(0))
+                            )
+                        }
+                        return super.shouldInterceptRequest(view, request)
+                    }
 
-        override fun shouldOverrideUrlLoading(
+                    override fun shouldOverrideUrlLoading(
                         popupView: WebView?,
                         request: WebResourceRequest?
                     ): Boolean {
@@ -538,6 +608,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            // Auto-destroy unnavigated popup shells so they can never leak memory
+            rootContainer.postDelayed({ runCatching { tempWebView.destroy() } }, 3_000L)
             transport.webView = tempWebView
             resultMsg.sendToTarget()
             return true
@@ -558,13 +630,20 @@ class MainActivity : ComponentActivity() {
               if (window.__ccAndroidEnhanced) return;
               window.__ccAndroidEnhanced = true;
               document.documentElement.classList.add('cc-android-app');
+              var isCribPage = !!document.getElementById('crib3d');
+              if (isCribPage) {
+                document.documentElement.classList.add('cc-android-crib');
+              }
 
               var css = [
-                'html.cc-android-app, html.cc-android-app body {',
+                'html.cc-android-crib, html.cc-android-crib body {',
                 '  width: 100vw !important; height: 100dvh !important; max-width: 100vw !important;',
                 '  overflow: hidden !important; overscroll-behavior: none !important;',
                 '  background-color: #07040e !important; -webkit-tap-highlight-color: transparent !important;',
                 '  user-select: none !important; -webkit-user-select: none !important;',
+                '}',
+                'html.cc-android-app input, html.cc-android-app textarea {',
+                '  user-select: text !important; -webkit-user-select: text !important;',
                 '}',
                 'html.cc-android-app button, html.cc-android-app a, html.cc-android-app summary {',
                 '  touch-action: manipulation !important; -webkit-tap-highlight-color: transparent !important;',
@@ -578,16 +657,16 @@ class MainActivity : ComponentActivity() {
 
                 /* Mobile-style uncluttered top bar: hide desktop quicknav duplicates, CRT btn & long mascot name */
                 'html.cc-android-app #desktopQuickDock, html.cc-android-app #hotspotTooltip, html.cc-android-app [data-admin-only], html.cc-android-app #win-editor { display: none !important; }',
-                'html.cc-android-app header {',
+                'html.cc-android-crib header {',
                 '  height: 38px !important; min-height: 38px !important;',
                 '  padding-left: max(10px, env(safe-area-inset-left, 0px)) !important;',
                 '  padding-right: max(10px, env(safe-area-inset-right, 0px)) !important;',
                 '  gap: 6px !important; overflow: hidden !important;',
                 '}',
-                'html.cc-android-app header .crib-quicknav,',
-                'html.cc-android-app header #crtBtn,',
-                'html.cc-android-app header #topBarCritterName { display: none !important; }',
-                'html.cc-android-app header .crib-brand-text { font-size: 9px !important; letter-spacing: 0.02em !important; }',
+                'html.cc-android-crib header .crib-quicknav,',
+                'html.cc-android-crib header #crtBtn,',
+                'html.cc-android-crib header #topBarCritterName { display: none !important; }',
+                'html.cc-android-crib header .crib-brand-text { font-size: 9px !important; letter-spacing: 0.02em !important; }',
 
                 /* Touch-friendly floating mobile quick pills right under top bar */
                 'html.cc-android-app #mobileQuickBar.mobile-only-ui {',
@@ -643,15 +722,15 @@ class MainActivity : ComponentActivity() {
                 'html.cc-android-app #mobileAppDrawer .mob-tile-sub { font-size: 11px !important; color: #94a3b8 !important; line-height: 1.2 !important; }',
 
                 /* Smooth swipeable touch bottom bar (hide desktop clock) */
-                'html.cc-android-app footer {',
+                'html.cc-android-crib footer {',
                 '  height: 40px !important; min-height: 40px !important;',
                 '  padding-left: max(8px, env(safe-area-inset-left, 0px)) !important;',
                 '  padding-right: max(8px, env(safe-area-inset-right, 0px)) !important;',
                 '}',
-                'html.cc-android-app footer > div:first-child { scrollbar-width: none !important; gap: 6px !important; }',
-                'html.cc-android-app footer > div:first-child::-webkit-scrollbar { display: none; }',
-                'html.cc-android-app footer > div:last-child { display: none !important; }',
-                'html.cc-android-app footer .y2k-btn { padding: 5px 10px !important; min-height: 30px !important; font-size: 11px !important; border-radius: 6px !important; }',
+                'html.cc-android-crib footer > div:first-child { scrollbar-width: none !important; gap: 6px !important; }',
+                'html.cc-android-crib footer > div:first-child::-webkit-scrollbar { display: none; }',
+                'html.cc-android-crib footer > div:last-child { display: none !important; }',
+                'html.cc-android-crib footer .y2k-btn { padding: 5px 10px !important; min-height: 30px !important; font-size: 11px !important; border-radius: 6px !important; }',
 
                 /* Compact touch-friendly 360 camera deck floating cleanly above bottom bar */
                 'html.cc-android-app #cameraHud.cam-hud:not(.hidden) {',
@@ -829,16 +908,19 @@ class MainActivity : ComponentActivity() {
                 window.dispatchEvent(new Event('resize'));
               }
 
-              attachCanvasGuard();
-              var guardAttempts = 0;
-              var guardTimer = setInterval(function () {
-                guardAttempts++;
+              if (isCribPage) {
                 attachCanvasGuard();
-                if ((document.querySelector('#crib3d canvas') && window.crib3d && window.crib3d.ready) || guardAttempts > 30) {
-                  clearInterval(guardTimer);
-                  window.dispatchEvent(new Event('resize'));
-                }
-              }, 350);
+                var guardAttempts = 0;
+                var guardTimer = setInterval(function () {
+                  guardAttempts++;
+                  attachCanvasGuard();
+                  if ((document.querySelector('#crib3d canvas') && window.crib3d && window.crib3d.ready) || guardAttempts > 30) {
+                    clearInterval(guardTimer);
+                    window.dispatchEvent(new Event('resize'));
+                  }
+                }, 350);
+                window.addEventListener('pagehide', function () { clearInterval(guardTimer); }, { once: true });
+              }
 
               /* Native Android Back button bridge */
               window.__ccHandleAndroidBack = function () {
