@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#0D081D</color>
+    <color name="colorPrimaryDark">#07040E</color>
+    <color name="navigationColor">#0D081D</color>
+    <color name="navigationColorDark">#07040E</color>
+    <color name="navigationDividerColor">#00F3FF</color>
+    <color name="navigationDividerColorDark">#00F3FF</color>
+    <color name="backgroundColor">#0D081D</color>
+</resources>

@@ -1,0 +1,36 @@
+# Official F-Droid fdroiddata metadata recipe for net.cybercritters.app
+# Replace YOUR_GITHUB_USERNAME with your GitHub username after pushing this repo.
+
+AntiFeatures:
+  NonFreeNet:
+    en-US: Loads live interactive 3D web content, security intel, and optional anonymous comments from https://www.cybercritters.net.
+
+Categories:
+  - Games
+  - Science & Education
+
+License: GPL-3.0-only
+AuthorName: CyberCritters
+AuthorEmail: CyberCrittersCEO@gmail.com
+WebSite: https://www.cybercritters.net
+SourceCode: https://github.com/cybercrittersceo/CyberCrittersAndroid
+IssueTracker: https://github.com/cybercrittersceo/CyberCrittersAndroid/issues
+Changelog: https://github.com/cybercrittersceo/CyberCrittersAndroid/releases
+
+AutoName: CyberCritters
+
+RepoType: git
+Repo: https://github.com/cybercrittersceo/CyberCrittersAndroid.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1

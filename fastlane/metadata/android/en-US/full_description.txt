@@ -1,0 +1,10 @@
+CyberCritters — Secure Your Paw!
+
+Explore the interactive 3D CyberCritters Digital Crib in full-screen horizontal touchscreen mode:
+- Orbit 360° or walk around in First-Person Free Roam using the on-screen virtual thumbstick
+- Launch Critter OS PC with 15 interactive cybersecurity & IT learning labs (Terminal, Cipher Lab, DNS & WHOIS, Packet Sniffer, Phish Detector, Logic Gates, Cyber Snake, and more)
+- Play Arcade and Lounge minigames with built-in touchscreen controls
+- Read practical cybersecurity news, guides, and free ethical hacking PDFs
+- Meet the monthly real Adoptable Rescue Pet Spotlight
+
+Privacy-first: No account sign-up required, no ads, and strictly sandboxed to https://www.cybercritters.net.

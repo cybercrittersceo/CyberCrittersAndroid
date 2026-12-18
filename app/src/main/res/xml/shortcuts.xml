@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="cyber_blog"
+        android:shortcutLongLabel="@string/shortcut_blog_long"
+        android:shortcutShortLabel="@string/shortcut_blog_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://www.cybercritters.net/blog.html"
+            android:targetClass="net.cybercritters.app.MainActivity"
+            android:targetPackage="net.cybercritters.app" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="cyber_faq"
+        android:shortcutLongLabel="@string/shortcut_faq_long"
+        android:shortcutShortLabel="@string/shortcut_faq_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://www.cybercritters.net/faq.html"
+            android:targetClass="net.cybercritters.app.MainActivity"
+            android:targetPackage="net.cybercritters.app" />
+    </shortcut>
+
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="cyber_privacy"
+        android:shortcutLongLabel="@string/shortcut_privacy_long"
+        android:shortcutShortLabel="@string/shortcut_privacy_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="https://www.cybercritters.net/privacy.html"
+            android:targetClass="net.cybercritters.app.MainActivity"
+            android:targetPackage="net.cybercritters.app" />
+    </shortcut>
+</shortcuts>

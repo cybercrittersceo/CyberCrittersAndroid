@@ -1,0 +1,4 @@
+Initial Android release:
+- Full-screen horizontal (landscape) sandboxed experience for CyberCritters.net
+- Touchscreen-first mobile controls including Virtual Thumbsticks for Free Roam & Arcade and single-tap Critter OS app launcher
+- Native back-button support, dark splash screen, and offline retry screen

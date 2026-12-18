@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">CyberCritters</string>
+    <string name="launcher_name" translatable="false">CyberCritters</string>
+    <string name="web_host" translatable="false">www.cybercritters.net</string>
+    <string name="web_apex_host" translatable="false">cybercritters.net</string>
+    <string name="launch_url" translatable="false">https://www.cybercritters.net/?source=twa</string>
+
+    <string-array name="additional_trusted_origins" translatable="false">
+        <item>https://cybercritters.net</item>
+    </string-array>
+
+    <string name="asset_statements" translatable="false">
+        [{
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": {
+                \"namespace\": \"web\",
+                \"site\": \"https://www.cybercritters.net\"
+            }
+        }, {
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": {
+                \"namespace\": \"web\",
+                \"site\": \"https://cybercritters.net\"
+            }
+        }]
+    </string>
+
+    <string name="shortcut_blog_short">Blog</string>
+    <string name="shortcut_blog_long">Cybersecurity Blog</string>
+    <string name="shortcut_faq_short">FAQ</string>
+    <string name="shortcut_faq_long">FAQ &amp; Help</string>
+    <string name="shortcut_privacy_short">Privacy</string>
+    <string name="shortcut_privacy_long">Privacy Policy</string>
+</resources>
