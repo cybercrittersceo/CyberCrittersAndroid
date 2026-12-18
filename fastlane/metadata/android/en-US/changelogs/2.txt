@@ -1,0 +1,4 @@
+F-Droid & security hardening release:
+- Removed unused foojay-resolver Gradle plugin for F-Droid scanner compliance
+- Upgraded Gradle wrapper JAR to exact Gradle 9.1.0 with SHA-256 verification
+- Hardened TLS network_security_config, Android 12+ backup exclusions, StrandHogg taskAffinity, WebView cookie/subresource sandboxing, and strict URL authority checks
