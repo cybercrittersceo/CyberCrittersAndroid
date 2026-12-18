@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package net.cybercritters.app
 
 import org.junit.Assert.assertEquals
@@ -11,15 +12,15 @@ class SandboxPolicyTest {
     fun cyberCrittersOriginsStayInsideSandbox() {
         assertEquals(
             NavigationAction.ALLOW_IN_APP,
-            SandboxPolicy.classifyUrl("https", "www.cybercritters.net")
+            SandboxPolicy.classifyUrl("https", "www.cybercritters.net", -1, null, "/")
         )
         assertEquals(
             NavigationAction.ALLOW_IN_APP,
-            SandboxPolicy.classifyUrl("https", "cybercritters.net")
+            SandboxPolicy.classifyUrl("https", "cybercritters.net", 443, null, "/blog.html")
         )
         assertEquals(
             NavigationAction.ALLOW_IN_APP,
-            SandboxPolicy.classifyUrl("HTTPS", "WWW.CYBERCRITTERS.NET")
+            SandboxPolicy.classifyUrl("HTTPS", "WWW.CYBERCRITTERS.NET", -1, null, "/faq.html")
         )
         assertTrue(SandboxPolicy.isInAppOrigin("https", "www.cybercritters.net"))
     }
@@ -42,13 +43,31 @@ class SandboxPolicyTest {
     }
 
     @Test
-    fun cleartextAndUnsafeSchemesAreBlocked() {
+    fun cleartextUnsafeSchemesAuthoritySpoofingAndAdminRoutesAreBlocked() {
         assertEquals(NavigationAction.BLOCK, SandboxPolicy.classifyUrl("http", "www.cybercritters.net"))
         assertEquals(NavigationAction.BLOCK, SandboxPolicy.classifyUrl("file", ""))
         assertEquals(NavigationAction.BLOCK, SandboxPolicy.classifyUrl("content", "media"))
         assertEquals(NavigationAction.BLOCK, SandboxPolicy.classifyUrl("javascript", null))
         assertEquals(NavigationAction.BLOCK, SandboxPolicy.classifyUrl("intent", "example.com"))
         assertEquals(NavigationAction.BLOCK, SandboxPolicy.classifyUrl(null, "www.cybercritters.net"))
+        // Authority spoofing & non-standard ports
+        assertEquals(
+            NavigationAction.BLOCK,
+            SandboxPolicy.classifyUrl("https", "www.cybercritters.net", -1, "attacker:pass", "/")
+        )
+        assertEquals(
+            NavigationAction.BLOCK,
+            SandboxPolicy.classifyUrl("https", "www.cybercritters.net", 8443, null, "/")
+        )
+        // Admin editor route blocked in consumer mobile app
+        assertEquals(
+            NavigationAction.BLOCK,
+            SandboxPolicy.classifyUrl("https", "www.cybercritters.net", -1, null, "/article-editor.html")
+        )
+        assertEquals(
+            NavigationAction.BLOCK,
+            SandboxPolicy.classifyUrl("https", "www.cybercritters.net", -1, null, "/ARTICLE-EDITOR")
+        )
     }
 
     @Test

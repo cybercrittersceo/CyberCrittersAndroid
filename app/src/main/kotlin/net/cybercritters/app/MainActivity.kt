@@ -9,12 +9,17 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.net.http.SslError
+import android.os.Build
 import android.os.Bundle
 import android.os.Message
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -109,7 +114,7 @@ class MainActivity : ComponentActivity() {
 
     private fun resolveLaunchUrl(launchIntent: Intent?): String {
         val uri = launchIntent?.data
-        if (uri != null && SandboxPolicy.isInAppOrigin(uri.scheme, uri.host)) {
+        if (uri != null && SandboxPolicy.isInAppOrigin(uri.scheme, uri.host, uri.port, uri.userInfo, uri.path)) {
             return uri.toString()
         }
         return SandboxPolicy.DEFAULT_LAUNCH_URL
@@ -258,6 +263,8 @@ class MainActivity : ComponentActivity() {
         showSplashOverlay()
         hideOfflineOverlay()
 
+        WebView.setWebContentsDebuggingEnabled(false)
+
         val wv = WebView(this).apply {
             setBackgroundColor(Color.parseColor("#07040E"))
             isHorizontalScrollBarEnabled = false
@@ -280,6 +287,13 @@ class MainActivity : ComponentActivity() {
                 mediaPlaybackRequiresUserGesture = false
                 allowFileAccess = false
                 allowContentAccess = false
+                @Suppress("DEPRECATION")
+                allowFileAccessFromFileURLs = false
+                @Suppress("DEPRECATION")
+                allowUniversalAccessFromFileURLs = false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    safeBrowsingEnabled = true
+                }
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 cacheMode = WebSettings.LOAD_DEFAULT
                 setSupportMultipleWindows(true)
@@ -374,7 +388,7 @@ class MainActivity : ComponentActivity() {
             request: WebResourceRequest?
         ): Boolean {
             val uri = request?.url ?: return true
-            return when (SandboxPolicy.classifyUrl(uri.scheme, uri.host)) {
+            return when (SandboxPolicy.classifyUrl(uri.scheme, uri.host, uri.port, uri.userInfo, uri.path)) {
                 NavigationAction.ALLOW_IN_APP -> {
                     if (request.isForMainFrame) {
                         currentUrl = uri.toString()
@@ -392,13 +406,23 @@ class MainActivity : ComponentActivity() {
         override fun onPageFinished(view: WebView?, url: String?) {
             super.onPageFinished(view, url)
             val parsed = url?.let { Uri.parse(it) }
-            if (parsed != null && SandboxPolicy.isInAppOrigin(parsed.scheme, parsed.host)) {
+            if (parsed != null && SandboxPolicy.isInAppOrigin(parsed.scheme, parsed.host, parsed.port, parsed.userInfo, parsed.path)) {
                 view?.evaluateJavascript(APP_ENHANCEMENTS_JS, null)
             }
             if (!hasCompletedInitialLoad && offlineOverlay.visibility != View.VISIBLE) {
                 hasCompletedInitialLoad = true
                 fadeOutSplashOverlay()
             }
+        }
+
+        override fun onReceivedSslError(
+            view: WebView?,
+            handler: SslErrorHandler?,
+            error: SslError?
+        ) {
+            // Never bypass TLS errors — strictly reject MITM or invalid certificates
+            handler?.cancel()
+            showOfflineOverlay()
         }
 
         override fun onReceivedError(
@@ -423,6 +447,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private inner class CyberCrittersWebChromeClient : WebChromeClient() {
+        override fun onPermissionRequest(request: PermissionRequest?) {
+            // Deny camera, microphone, protected media, and all hardware permission requests
+            request?.deny()
+        }
+
+        override fun onGeolocationPermissionsShowPrompt(
+            origin: String?,
+            callback: GeolocationPermissions.Callback?
+        ) {
+            callback?.invoke(origin, false, false)
+        }
+
         override fun onCreateWindow(
             view: WebView?,
             isDialog: Boolean,
@@ -439,7 +475,7 @@ class MainActivity : ComponentActivity() {
                     ): Boolean {
                         val uri = request?.url
                         if (uri != null) {
-                            when (SandboxPolicy.classifyUrl(uri.scheme, uri.host)) {
+                            when (SandboxPolicy.classifyUrl(uri.scheme, uri.host, uri.port, uri.userInfo, uri.path)) {
                                 NavigationAction.ALLOW_IN_APP -> {
                                     currentUrl = uri.toString()
                                     this@MainActivity.webView?.loadUrl(currentUrl)

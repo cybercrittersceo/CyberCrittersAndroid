@@ -15,8 +15,15 @@ object SandboxPolicy {
 
     private val sandboxHosts = setOf(CANONICAL_HOST, APEX_HOST)
     private val externalActionSchemes = setOf("mailto", "tel")
+    private val blockedInAppPaths = setOf("/article-editor.html", "/article-editor")
 
-    fun classifyUrl(scheme: String?, host: String?): NavigationAction {
+    fun classifyUrl(
+        scheme: String?,
+        host: String?,
+        port: Int = -1,
+        userInfo: String? = null,
+        path: String? = null
+    ): NavigationAction {
         val normalizedScheme = scheme?.lowercase() ?: return NavigationAction.BLOCK
         if (normalizedScheme in externalActionSchemes) {
             return NavigationAction.OPEN_EXTERNAL
@@ -24,15 +31,30 @@ object SandboxPolicy {
         if (normalizedScheme != "https") {
             return NavigationAction.BLOCK
         }
+        // Reject authority-confusion tricks (user:pass@host) and non-HTTPS ports
+        if (!userInfo.isNullOrEmpty()) {
+            return NavigationAction.BLOCK
+        }
+        if (port != -1 && port != 443) {
+            return NavigationAction.BLOCK
+        }
         val normalizedHost = host?.lowercase()?.takeIf { it.isNotBlank() }
             ?: return NavigationAction.BLOCK
-        return if (normalizedHost in sandboxHosts) {
-            NavigationAction.ALLOW_IN_APP
-        } else {
-            NavigationAction.OPEN_EXTERNAL
+        if (normalizedHost in sandboxHosts) {
+            val normalizedPath = path?.lowercase()?.trimEnd('/') ?: ""
+            if (normalizedPath in blockedInAppPaths) {
+                return NavigationAction.BLOCK
+            }
+            return NavigationAction.ALLOW_IN_APP
         }
+        return NavigationAction.OPEN_EXTERNAL
     }
 
-    fun isInAppOrigin(scheme: String?, host: String?): Boolean =
-        classifyUrl(scheme, host) == NavigationAction.ALLOW_IN_APP
+    fun isInAppOrigin(
+        scheme: String?,
+        host: String?,
+        port: Int = -1,
+        userInfo: String? = null,
+        path: String? = null
+    ): Boolean = classifyUrl(scheme, host, port, userInfo, path) == NavigationAction.ALLOW_IN_APP
 }
